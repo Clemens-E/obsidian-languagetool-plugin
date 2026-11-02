@@ -90,6 +90,36 @@ export function getDocumentLanguage(
   return undefined;
 }
 
+// The Excluded paths setting holds one regular expression per line, matched
+// against a note's vault path (#104). Lines that are not a valid expression
+// are skipped so a typo never breaks checking; the settings tab reports them.
+export function parsePathPatterns(
+  value: string
+): { patterns: RegExp[]; invalid: string[] } {
+  const patterns: RegExp[] = [];
+  const invalid: string[] = [];
+  for (const line of value.split("\n")) {
+    const source = line.trim();
+    if (!source) {
+      continue;
+    }
+    try {
+      patterns.push(new RegExp(source));
+    } catch {
+      invalid.push(source);
+    }
+  }
+  return { patterns, invalid };
+}
+
+// ponytail: compiles the patterns on every call, cache them per settings
+// change if the list ever grows beyond a handful of lines
+export function isPathExcluded(path: string, excludedPaths: string): boolean {
+  return parsePathPatterns(excludedPaths).patterns.some(pattern =>
+    pattern.test(path)
+  );
+}
+
 export const ignoreListRegEx = /frontmatter|code|math|templater|blockid|hashtag|internal/;
 
 export function hashString(value: string) {

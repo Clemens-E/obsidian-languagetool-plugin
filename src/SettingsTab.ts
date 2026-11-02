@@ -14,7 +14,7 @@ import {
 } from "obsidian";
 import LanguageToolPlugin from ".";
 import { logs } from "./api";
-import { normalizeServerUrl } from "./helpers";
+import { normalizeServerUrl, parsePathPatterns } from "./helpers";
 
 const MinuteInSeconds = 60;
 const SecondToMillisecondConversion = 1000;
@@ -67,6 +67,9 @@ export interface LanguageToolPluginSettings {
 
   pickyMode: boolean;
 
+  // One regular expression per line; matching vault paths are never checked
+  excludedPaths: string;
+
   ruleOtherCategories?: string;
   ruleOtherRules?: string;
   ruleOtherDisabledRules?: string;
@@ -82,7 +85,8 @@ export const DEFAULT_SETTINGS: LanguageToolPluginSettings = {
   autoCheckDelay: MinStandardAutoCheckDelay,
   syncDictionary: false,
 
-  pickyMode: false
+  pickyMode: false,
+  excludedPaths: ""
 };
 
 export function getServerUrl(value: string) {
@@ -517,6 +521,38 @@ export class LanguageToolSettingsTab extends PluginSettingTab {
 
               component.setDynamicTooltip();
             });
+          }
+        },
+        {
+          name: "Excluded paths",
+          desc:
+            "Notes whose vault path matches one of these regular expressions, one per line, are never sent to LanguageTool. For example ^Journal/ skips a folder and \\.excalidraw\\.md$ skips Excalidraw drawings",
+          render: setting => {
+            // Invalid lines are skipped during checks; name them here
+            const errorEl = setting.descEl.createDiv({
+              cls: "lt-settings-error-text"
+            });
+            const showInvalid = (value: string) => {
+              const { invalid } = parsePathPatterns(value);
+              errorEl.setText(
+                invalid.length
+                  ? `Not a valid regular expression, skipped: ${invalid.join(
+                      ", "
+                    )}`
+                  : ""
+              );
+            };
+            setting.addTextArea(text =>
+              text
+                .setPlaceholder("^Journal/\n\\.excalidraw\\.md$")
+                .setValue(this.plugin.settings.excludedPaths)
+                .onChange(async value => {
+                  this.plugin.settings.excludedPaths = value;
+                  showInvalid(value);
+                  await this.plugin.saveSettings();
+                })
+            );
+            showInvalid(this.plugin.settings.excludedPaths);
           }
         },
         {

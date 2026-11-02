@@ -100,6 +100,8 @@ tags:
 ---
 ```
 
+To exclude whole parts of the vault without tagging each note, list regular expressions under **Excluded paths** in the settings, one per line. A note whose vault path (for example `Journal/Daily/2026-11-02.md`) matches any of them is never sent to LanguageTool, neither by automatic nor by manual checks. For example, `^Journal/` skips everything in the `Journal` folder and `\.excalidraw\.md$` skips Excalidraw drawings. Lines that are not a valid regular expression are skipped and named below the setting.
+
 ## Settings
 
 ### General
@@ -114,6 +116,7 @@ tags:
 - **Sync personal dictionary with LanguageTool**: also adds words to the dictionary of your LanguageTool Premium account. Off by default. See [Syncing the personal dictionary](#syncing-the-personal-dictionary).
 - **Autocheck Text**: check automatically as you type.
 - **AutoCheck Delay (ms)**: how long to wait after the last keystroke before checking. The minimum depends on the endpoint, because each endpoint allows a different number of requests per minute: 3000 ms on standard, 750 ms on premium, 50 ms on custom.
+- **Excluded paths**: regular expressions, one per line, matched against each note's vault path. Matching notes are never sent to LanguageTool. Empty by default. See [Ignoring files](#ignoring-files).
 - **Ribbon Icon**: shows an icon in the ribbon that checks the current document. Off by default. You can also hide the icon later by right-clicking the ribbon, the same way as for any other plugin.
 - **Glass Background**: renders the suggestion popover with a translucent background instead of the theme's secondary background color.
 - **Static Language**: forces one language for all checks. The default, **Auto Detect**, is usually the better choice: LanguageTool detects the language per paragraph, so you can mix languages within one document. Setting a static language clears any configured language varieties.

@@ -26,7 +26,8 @@ import {
   buildNfcOffsetMap,
   editorToCodeMirror,
   getDocumentAutoCheck,
-  getDocumentLanguage
+  getDocumentLanguage,
+  isPathExcluded
 } from "./helpers";
 import {
   getDetectionResult,
@@ -609,6 +610,17 @@ export default class LanguageToolPlugin extends Plugin {
       ? tags.split(",").map(t => t.trim())
       : [];
     if (tagList.includes("lt-ignore")) {
+      return;
+    }
+
+    // Notes under an excluded path are never sent to LanguageTool (#104)
+    if (
+      view.file &&
+      isPathExcluded(view.file.path, this.settings.excludedPaths)
+    ) {
+      if (manuallyTriggered) {
+        new Notice("This note is excluded by the Excluded paths setting", 3000);
+      }
       return;
     }
 
