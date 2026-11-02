@@ -45,7 +45,8 @@ describe("LanguageTool plugin", function() {
       "ltaccept-suggestion-1",
       "ltadd-to-dictionary",
       "ltignore-suggestion",
-      "ltautocheck-document"
+      "ltautocheck-document",
+      "ltshow-synonyms"
     ]) {
       expect(commandIds).toContain(`${PLUGIN_ID}:${id}`);
     }

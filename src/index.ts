@@ -4,6 +4,7 @@ import {
   Menu,
   Notice,
   Plugin,
+  requestUrl,
   requireApiVersion,
   setIcon,
   TFile
@@ -38,6 +39,7 @@ import {
   underlineField
 } from "./cm6/underlineStateField";
 import { addWordToDictionaryWithUndo } from "./cm6/dictionaryAction";
+import { showSynonyms, SynonymRequest } from "./synonyms";
 
 // Default SecretStorage secret name used when migrating an existing plaintext
 // key. Secret names must be lowercase alphanumeric with optional dashes.
@@ -94,6 +96,10 @@ export default class LanguageToolPlugin extends Plugin {
 
   private isloading = false;
   private ribbonIcon: HTMLElement | null = null;
+
+  // The synonym lookup's network call. A property so the e2e tests can
+  // answer it without reaching openthesaurus.de
+  public synonymRequest: SynonymRequest = requestUrl;
 
   public async onload() {
     // Settings
@@ -332,6 +338,16 @@ export default class LanguageToolPlugin extends Plugin {
           effects: [
             ignoreUnderline.of({ from: underline.from, to: underline.to })
           ]
+        });
+      }
+    });
+
+    this.addCommand({
+      id: "ltshow-synonyms",
+      name: "Show synonyms for word at cursor (German)",
+      editorCallback: editor => {
+        showSynonyms(this.app, editor, this.synonymRequest).catch(e => {
+          console.error(e);
         });
       }
     });

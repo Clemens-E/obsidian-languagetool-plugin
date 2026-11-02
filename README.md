@@ -68,6 +68,13 @@ The `Aa` button in the status bar shows a sync icon while a check is running. Cl
 | Accept suggestion #1 / #2 / #3 | With the cursor inside an underline, applies the first, second, or third suggested replacement directly, without opening the popover |
 | Ignore suggestion at cursor | With the cursor inside an underline, ignores that match for the rest of the session, like the popover's ignore button |
 | Add word at cursor to personal dictionary | With the cursor inside a spelling underline, adds the word to your personal dictionary (the same one Obsidian's own spellchecker uses). A notice offers an undo |
+| Show synonyms for word at cursor (German) | Looks up the selection, or the word at the cursor, on OpenThesaurus and replaces it with the synonym you pick. See [Synonyms](#synonyms) |
+
+### Synonyms
+
+The **Show synonyms for word at cursor (German)** command lists synonyms for the selected text or the word at the cursor. Pick one to replace the word; a single undo brings the original back. Synonyms come from [OpenThesaurus](https://www.openthesaurus.de), so they cover German only.
+
+The lookup sends the word, and nothing else, to openthesaurus.de. It only happens when you run the command, never in the background, and is independent of the LanguageTool server you configured.
 
 ### Pinning a note's language
 
@@ -124,7 +131,7 @@ When auto-detect recognizes a language that has regional variants, it cannot kno
 
 ## Privacy and self-hosting
 
-Checking text means sending it to the configured LanguageTool server. With the standard or premium endpoint, that is LanguageTool's cloud; their [privacy policy](https://languagetool.org/legal/privacy) applies. The plugin only ever sends the text being checked (the whole document, the selection, or the changed lines during autocheck), never your whole vault.
+Checking text means sending it to the configured LanguageTool server. With the standard or premium endpoint, that is LanguageTool's cloud; their [privacy policy](https://languagetool.org/legal/privacy) applies. The plugin only ever sends the text being checked (the whole document, the selection, or the changed lines during autocheck), never your whole vault. The one exception to the configured server is the [synonym lookup](#synonyms), which sends the looked-up word to openthesaurus.de when you run that command.
 
 If you do not want your notes to leave your machine, run your own LanguageTool server and point the plugin at it with the **Custom URL** endpoint. The easiest way is the [Docker image](https://hub.docker.com/r/erikvl87/languagetool):
 
