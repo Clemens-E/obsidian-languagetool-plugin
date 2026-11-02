@@ -362,15 +362,22 @@ export default class LanguageToolPlugin extends Plugin {
       }
     });
 
-    this.addCommand({
-      id: "ltshow-synonyms",
-      name: "Show synonyms for word at cursor (German)",
-      editorCallback: editor => {
-        showSynonyms(this.app, editor, this.synonymRequest).catch(e => {
-          console.error(e);
-        });
-      }
-    });
+    for (const [language, languageName] of [
+      ["de", "German"],
+      ["en", "English"]
+    ] as const) {
+      this.addCommand({
+        id: `ltshow-synonyms-${language}`,
+        name: `Show synonyms for word at cursor (${languageName})`,
+        editorCallback: editor => {
+          showSynonyms(this.app, editor, this.synonymRequest, language).catch(
+            e => {
+              console.error(e);
+            }
+          );
+        }
+      });
+    }
 
     this.addCommand(this.getApplySuggestionCommand(1));
     this.addCommand(this.getApplySuggestionCommand(2));

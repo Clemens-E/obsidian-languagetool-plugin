@@ -4,9 +4,8 @@ import { PLUGIN_ID } from "../helpers";
 
 const NOTE_TEXT = "Das Auto fährt schnell durch die Stadt.\n";
 
-// Answer the plugin's OpenThesaurus request with `body` (or fail it when
-// `body` is null) and record each request, so no test reaches the real
-// service
+// Answer the plugin's synonym request with `body` (or fail it when `body`
+// is null) and record each request, so no test reaches a real service
 async function stubSynonymRequest(body: unknown): Promise<void> {
   await browser.executeObsidian(({ app }, response: unknown) => {
     const plugin = (app as any).plugins.plugins["obsidian-languagetool-plugin"];
@@ -26,28 +25,34 @@ async function getEditorText(): Promise<string> {
   });
 }
 
-async function showSynonymsForWord(word: string): Promise<void> {
-  await browser.executeObsidian(
-    ({ app, obsidian }, target: string) => {
-      const view = app.workspace.getActiveViewOfType(obsidian.MarkdownView);
-      if (!view) throw new Error("no active markdown view");
-      const offset = view.editor.getValue().indexOf(target);
-      if (offset < 0) throw new Error(`"${target}" not found in note`);
-      view.editor.setCursor(view.editor.offsetToPos(offset + 2));
-    },
-    word
+async function setNoteText(text: string): Promise<void> {
+  await browser.executeObsidian(({ app, obsidian }, value: string) => {
+    app.workspace
+      .getActiveViewOfType(obsidian.MarkdownView)
+      ?.editor.setValue(value);
+  }, text);
+}
+
+async function showSynonymsForWord(
+  word: string,
+  language: "de" | "en" = "de"
+): Promise<void> {
+  await browser.executeObsidian(({ app, obsidian }, target: string) => {
+    const view = app.workspace.getActiveViewOfType(obsidian.MarkdownView);
+    if (!view) throw new Error("no active markdown view");
+    const offset = view.editor.getValue().indexOf(target);
+    if (offset < 0) throw new Error(`"${target}" not found in note`);
+    view.editor.setCursor(view.editor.offsetToPos(offset + 2));
+  }, word);
+  await browser.executeObsidianCommand(
+    `${PLUGIN_ID}:ltshow-synonyms-${language}`
   );
-  await browser.executeObsidianCommand(`${PLUGIN_ID}:ltshow-synonyms`);
 }
 
 describe("Synonyms", function() {
   beforeEach(async function() {
     await obsidianPage.openFile("Synonyms.md");
-    await browser.executeObsidian(({ app, obsidian }, text: string) => {
-      app.workspace
-        .getActiveViewOfType(obsidian.MarkdownView)
-        ?.editor.setValue(text);
-    }, NOTE_TEXT);
+    await setNoteText(NOTE_TEXT);
   });
 
   after(async function() {
@@ -98,7 +103,10 @@ describe("Synonyms", function() {
       "github.com/Clemens-E/obsidian-languagetool-plugin"
     );
 
-    await browser.$(".prompt").$(".suggestion-item=zügig").click();
+    await browser
+      .$(".prompt")
+      .$(".suggestion-item=zügig")
+      .click();
     expect(await getEditorText()).toBe(
       "Das Auto fährt zügig durch die Stadt.\n"
     );
@@ -110,10 +118,55 @@ describe("Synonyms", function() {
     expect(await getEditorText()).toBe(NOTE_TEXT);
   });
 
+  it("looks up English synonyms with the word's line as context", async function() {
+    const englishText = "Some notes on the plan.\nThis is a quick test.\n";
+    await setNoteText(englishText);
+    await stubSynonymRequest({
+      data: { suggestions: { quick: ["fast", "rapid", "quick", "swift"] } }
+    });
+    await showSynonymsForWord("quick", "en");
+
+    const items = browser.$$(".prompt .suggestion-item");
+    expect(await items.map(item => item.getText())).toEqual([
+      "fast",
+      "rapid",
+      "swift"
+    ]);
+    await expect(browser.$(".prompt").$("a=LanguageTool")).toHaveAttribute(
+      "href",
+      "https://languagetool.org"
+    );
+
+    // The request carries the word's own line and the number of words
+    // before it, not the whole note
+    const requests = await browser.execute(
+      () => (window as any).ltSynonymRequests
+    );
+    expect(requests).toHaveLength(1);
+    expect(requests[0].method).toBe("POST");
+    expect(JSON.parse(requests[0].body).message).toEqual({
+      text: "This is a quick test.",
+      phrases: ["quick"],
+      indices: [3],
+      mode: 0
+    });
+
+    await browser
+      .$(".prompt")
+      .$(".suggestion-item=swift")
+      .click();
+    expect(await getEditorText()).toBe(
+      "Some notes on the plan.\nThis is a swift test.\n"
+    );
+  });
+
   it("keeps the capital of a capitalized word", async function() {
     await stubSynonymRequest({ synsets: [{ terms: [{ term: "dieses" }] }] });
     await showSynonymsForWord("Das");
-    await browser.$(".prompt").$(".suggestion-item=dieses").click();
+    await browser
+      .$(".prompt")
+      .$(".suggestion-item=dieses")
+      .click();
     expect(await getEditorText()).toBe(
       "Dieses Auto fährt schnell durch die Stadt.\n"
     );
@@ -122,9 +175,7 @@ describe("Synonyms", function() {
   it("shows a notice when there are no synonyms", async function() {
     await stubSynonymRequest({ synsets: [] });
     await showSynonymsForWord("Stadt");
-    await expect(
-      browser.$(".notice*=No synonyms found for")
-    ).toExist();
+    await expect(browser.$(".notice*=No synonyms found for")).toExist();
     await expect(browser.$(".prompt")).not.toExist();
   });
 
