@@ -248,13 +248,7 @@ export async function getDetectionResult(
     res = await requestUrl({
       url: checkUrl,
       method: "POST",
-      body: Object.keys(params)
-        .map(key => {
-          return `${encodeURIComponent(key)}=${encodeURIComponent(
-            params[key]
-          )}`;
-        })
-        .join("&"),
+      body: encodeForm(params),
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         Accept: "application/json"
@@ -316,7 +310,7 @@ export function pushLogs(
   settings: LanguageToolPluginSettings,
   credentials: LanguageToolApiCredentials
 ): void {
-  let debugString = `url used for request: ${url}
+  const debugString = `url used for request: ${url}
   Status: ${res.status}
   Body: ${res.text.slice(0, 200)}
   Settings: ${JSON.stringify({
@@ -325,11 +319,142 @@ export function pushLogs(
     apikey: "REDACTED"
   })}
   `;
-  if (credentials.username || credentials.apikey) {
-    debugString = debugString
-      .replaceAll(credentials.username ?? "username", "<<username>>")
-      .replaceAll(credentials.apikey ?? "apiKey", "<<apikey>>");
+
+  pushLogEntry(redactCredentials(debugString, credentials));
+}
+
+function redactCredentials(
+  text: string,
+  credentials: LanguageToolApiCredentials
+): string {
+  if (!credentials.username && !credentials.apikey) {
+    return text;
+  }
+  return text
+    .replaceAll(credentials.username ?? "username", "<<username>>")
+    .replaceAll(credentials.apikey ?? "apiKey", "<<apikey>>");
+}
+
+function encodeForm(params: Record<string, string>): string {
+  return Object.keys(params)
+    .map(
+      key => `${encodeURIComponent(key)}=${encodeURIComponent(params[key])}`
+    )
+    .join("&");
+}
+
+// Requests to the personal dictionary endpoints go through this holder, so
+// the e2e tests can swap the transport and answer them without a Premium
+// account
+export const wordsTransport = { request: requestUrl };
+
+// Words fetched per request when listing the account dictionary
+const WordsPageSize = 250;
+
+// One request to the personal dictionary endpoints of a LanguageTool
+// account. Failures are logged with the credentials redacted and rejected
+// with a short reason fit for a notice.
+async function requestWords(
+  path: "words" | "words/add" | "words/delete",
+  params: Record<string, string>,
+  settings: LanguageToolPluginSettings,
+  credentials: LanguageToolApiCredentials
+): Promise<unknown> {
+  const url = `${settings.serverUrl}/v2/${path}`;
+  const form = encodeForm({
+    ...params,
+    username: credentials.username ?? "",
+    apiKey: credentials.apikey ?? ""
+  });
+  // Listing is a GET with the parameters in the query, the changes are
+  // form-encoded POSTs
+  const isList = path === "words";
+
+  let res: RequestUrlResponse;
+  try {
+    res = await wordsTransport.request({
+      url: isList ? `${url}?${form}` : url,
+      method: isList ? "GET" : "POST",
+      body: isList ? undefined : form,
+      headers: isList
+        ? { Accept: "application/json" }
+        : {
+            "Content-Type": "application/x-www-form-urlencoded",
+            Accept: "application/json"
+          },
+      throw: false
+    });
+  } catch (e) {
+    pushLogEntry(
+      redactCredentials(`request to ${url} failed: ${String(e)}`, credentials)
+    );
+    throw new Error("request failed");
   }
 
-  pushLogEntry(debugString);
+  if (res.status < 200 || res.status >= 300) {
+    pushLogs(url, res, settings, credentials);
+    throw new Error(`status ${res.status}`);
+  }
+
+  try {
+    return res.json as unknown;
+  } catch {
+    pushLogs(url, res, settings, credentials);
+    throw new Error("invalid response");
+  }
+}
+
+/**
+ * Add a word to the default dictionary of the LanguageTool account, which
+ * applies to all languages. Resolves to false when the account already had
+ * the word.
+ */
+export async function addRemoteWord(
+  word: string,
+  settings: LanguageToolPluginSettings,
+  credentials: LanguageToolApiCredentials
+): Promise<boolean> {
+  const body = (await requestWords(
+    "words/add",
+    { word },
+    settings,
+    credentials
+  )) as { added?: boolean } | null;
+  return body?.added === true;
+}
+
+export async function deleteRemoteWord(
+  word: string,
+  settings: LanguageToolPluginSettings,
+  credentials: LanguageToolApiCredentials
+): Promise<void> {
+  await requestWords("words/delete", { word }, settings, credentials);
+}
+
+// All words of the account's default dictionary. The server may return
+// fewer words than requested per page, so paging advances by what actually
+// arrived and ends on a page that brings nothing new.
+export async function listRemoteWords(
+  settings: LanguageToolPluginSettings,
+  credentials: LanguageToolApiCredentials
+): Promise<string[]> {
+  const words = new Set<string>();
+  let offset = 0;
+  for (;;) {
+    const body = (await requestWords(
+      "words",
+      { offset: String(offset), limit: String(WordsPageSize) },
+      settings,
+      credentials
+    )) as { words?: unknown } | null;
+    const page = Array.isArray(body?.words)
+      ? body.words.filter((word): word is string => typeof word === "string")
+      : [];
+    const known = words.size;
+    page.forEach(word => words.add(word));
+    if (words.size === known) {
+      return [...words];
+    }
+    offset += page.length;
+  }
 }

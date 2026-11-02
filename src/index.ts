@@ -28,7 +28,11 @@ import {
   getDocumentAutoCheck,
   getDocumentLanguage
 } from "./helpers";
-import { getDetectionResult, LanguageToolApiCredentials } from "./api";
+import {
+  getDetectionResult,
+  LanguageToolApiCredentials,
+  wordsTransport
+} from "./api";
 import { buildUnderlineExtension } from "./cm6/underlineExtension";
 import {
   UnderlineEffect,
@@ -38,7 +42,10 @@ import {
   ignoreUnderline,
   underlineField
 } from "./cm6/underlineStateField";
-import { addWordToDictionaryWithUndo } from "./cm6/dictionaryAction";
+import {
+  addWordToDictionaryWithUndo,
+  importRemoteDictionary
+} from "./cm6/dictionaryAction";
 import { showSynonyms, SynonymRequest } from "./synonyms";
 
 // Default SecretStorage secret name used when migrating an existing plaintext
@@ -100,6 +107,10 @@ export default class LanguageToolPlugin extends Plugin {
   // The synonym lookup's network call. A property so the e2e tests can
   // answer it without reaching openthesaurus.de
   public synonymRequest: SynonymRequest = requestUrl;
+
+  // Reachable from the plugin instance so the e2e tests can answer the
+  // personal dictionary endpoints without a Premium account
+  public readonly wordsTransport = wordsTransport;
 
   public async onload() {
     // Settings
@@ -311,6 +322,14 @@ export default class LanguageToolPlugin extends Plugin {
         }
 
         addWordToDictionaryWithUndo(this, editorView, underline);
+      }
+    });
+
+    this.addCommand({
+      id: "ltimport-dictionary",
+      name: "Import personal dictionary from LanguageTool",
+      callback: async () => {
+        await importRemoteDictionary(this);
       }
     });
 

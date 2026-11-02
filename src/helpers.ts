@@ -26,10 +26,13 @@ export function getSpellcheckDictionary(vault: Vault): string[] {
   return Array.isArray(words) ? (words as string[]) : [];
 }
 
-export function addToSpellcheckDictionary(vault: Vault, word: string): void {
+export function addToSpellcheckDictionary(
+  vault: Vault,
+  ...words: string[]
+): void {
   (vault as VaultWithConfig).setConfig("spellcheckDictionary", [
     ...getSpellcheckDictionary(vault),
-    word
+    ...words
   ]);
 }
 

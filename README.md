@@ -69,6 +69,7 @@ The `Aa` button in the status bar shows a sync icon while a check is running. Cl
 | Ignore suggestion at cursor | With the cursor inside an underline, ignores that match for the rest of the session, like the popover's ignore button |
 | Add word at cursor to personal dictionary | With the cursor inside a spelling underline, adds the word to your personal dictionary (the same one Obsidian's own spellchecker uses). A notice offers an undo |
 | Show synonyms for word at cursor (German) | Looks up the selection, or the word at the cursor, on OpenThesaurus and replaces it with the synonym you pick. See [Synonyms](#synonyms) |
+| Import personal dictionary from LanguageTool | Adds the words of your LanguageTool Premium account dictionary to your personal dictionary, see [Syncing the personal dictionary](#syncing-the-personal-dictionary) |
 
 ### Synonyms
 
@@ -110,6 +111,7 @@ tags:
 - **API Username**: the email address of your LanguageTool Premium account. Only needed for the premium endpoint.
 - **API Key**: your LanguageTool Premium API key. Only needed for the premium endpoint.
 - **Store API key securely (this device only)**: keeps the API key in Obsidian's encrypted SecretStorage instead of in plaintext in the plugin settings. Requires Obsidian 1.11.4 or newer. See [API key storage](#api-key-storage-synced-plaintext-vs-secure-storage) for the trade-offs.
+- **Sync personal dictionary with LanguageTool**: also adds words to the dictionary of your LanguageTool Premium account. Off by default. See [Syncing the personal dictionary](#syncing-the-personal-dictionary).
 - **Autocheck Text**: check automatically as you type.
 - **AutoCheck Delay (ms)**: how long to wait after the last keystroke before checking. The minimum depends on the endpoint, because each endpoint allows a different number of requests per minute: 3000 ms on standard, 750 ms on premium, 50 ms on custom.
 - **Ribbon Icon**: shows an icon in the ribbon that checks the current document. Off by default. You can also hide the icon later by right-clicking the ribbon, the same way as for any other plugin.
@@ -150,6 +152,12 @@ The plugin supports LanguageTool Premium:
 3. Enter your account email as the API Username and the generated key as the API Key.
 
 ⚠️ Please report bugs and issues with this plugin to this GitHub repository, and ***not*** to the LanguageTool support: this is an unofficial community plugin.
+
+### Syncing the personal dictionary
+
+Words in your LanguageTool account dictionary (added on languagetool.org or in another LanguageTool client) are already respected by Premium checks. To send words the other way, turn on **Sync personal dictionary with LanguageTool**: every word you add with **Add to personal dictionary** or the matching command is then also added to your account dictionary, and the notice's undo removes it there again. A word your account already had stays there on undo. If the account cannot be reached, the word is still added locally and a notice tells you the sync failed; the details end up in the failed request logs.
+
+Run **Import personal dictionary from LanguageTool** to copy the words already in your account into the personal dictionary. The import only adds words: words that exist only in Obsidian stay local, so a word you deleted from your account does not come back. LanguageTool keeps one account dictionary for all languages and only accepts single words, so phrases are never synced.
 
 ### API key storage: synced plaintext vs. secure storage
 

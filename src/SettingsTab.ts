@@ -47,6 +47,9 @@ export interface LanguageToolPluginSettings {
   // In "secret" mode, the name of the SecretStorage secret holding the API key
   // (the value itself is never stored here, only the reference).
   apikeySecretName?: string;
+  // Mirror personal dictionary adds (and their undo) to the dictionary of
+  // the LanguageTool account; needs Premium credentials
+  syncDictionary: boolean;
   staticLanguage?: string;
   motherTongue?: string;
 
@@ -77,6 +80,7 @@ export const DEFAULT_SETTINGS: LanguageToolPluginSettings = {
   glassBg: false,
   shouldAutoCheck: false,
   autoCheckDelay: MinStandardAutoCheckDelay,
+  syncDictionary: false,
 
   pickyMode: false
 };
@@ -462,6 +466,21 @@ export class LanguageToolSettingsTab extends PluginSettingTab {
                 cls: "lt-settings-error-text"
               });
             }
+          }
+        },
+        {
+          name: "Sync personal dictionary with LanguageTool",
+          desc:
+            "Words you add to the personal dictionary are also added to the dictionary of your LanguageTool Premium account, and undo removes them there again. That dictionary applies to all languages. Needs the API username and key. Run \"Import personal dictionary from LanguageTool\" to fetch the words already in your account.",
+          render: setting => {
+            setting.addToggle(component => {
+              component
+                .setValue(this.plugin.settings.syncDictionary)
+                .onChange(async value => {
+                  this.plugin.settings.syncDictionary = value;
+                  await this.plugin.saveSettings();
+                });
+            });
           }
         },
         {
