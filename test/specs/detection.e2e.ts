@@ -326,6 +326,17 @@ describe("Detection and suggestions", function() {
     await expect(browser.$(`${ACTIVE} .lt-underline`)).not.toExist();
   });
 
+  it("reads inline code that opens a paragraph as part of its sentence", async function() {
+    // Without the code, LanguageTool would take "is" for the start of the
+    // sentence and ask for a capital letter
+    await obsidianPage.openFile("LeadingCode.md");
+    await browser.executeObsidianCommand(`${PLUGIN_ID}:ltcheck-text`);
+
+    // Absence check: give a real check enough time to have produced results
+    await browser.pause(3000);
+    await expect(browser.$(`${ACTIVE} .lt-underline`)).not.toExist();
+  });
+
   it("checks only the alias of an aliased wikilink (#69)", async function() {
     await obsidianPage.openFile("AliasLink.md");
 

@@ -141,6 +141,20 @@ function isValidInlineCode(text: string): boolean {
   return true;
 }
 
+// Markup other than inline code keeps only its line breaks, so sentences
+// end where lines do, plus a bullet when it ends with a list marker
+function interpretLineStructure(markup: string): string {
+  const lineBreakCount = (markup.match(/\n/g) ?? []).length ?? 0;
+  const linebreaks = "\n".repeat(lineBreakCount);
+
+  // Support lists (annotation ends with marker)
+  if (listRegex.exec(markup)) {
+    return `${linebreaks}• `; // this is the character, the online editor uses
+  }
+
+  return linebreaks;
+}
+
 /**
  * Per-request overrides of the global settings. A note can pin its language
  * through its frontmatter (#52, #83); "auto" re-enables detection for a note
@@ -163,15 +177,17 @@ export async function getDetectionResult(
         return text;
       }
 
-      const lineBreakCount = (text.match(/\n/g) ?? []).length ?? 0;
-      const linebreaks = "\n".repeat(lineBreakCount);
-
-      // Support lists (annotation ends with marker)
-      if (listRegex.exec(text)) {
-        return `${linebreaks}• `; // this is the character, the online editor uses
+      // Inline code that opens a paragraph or list item arrives merged with
+      // the line breaks and list marker before it. The code stays part of
+      // the sentence, so it is split off and kept as itself. Fenced code
+      // spans several lines and is never kept.
+      const codeStart = text.indexOf("`");
+      const code = text.slice(codeStart);
+      if (codeStart > 0 && !code.includes("\n") && isValidInlineCode(code)) {
+        return interpretLineStructure(text.slice(0, codeStart)) + code;
       }
 
-      return linebreaks;
+      return interpretLineStructure(text);
     }
   });
 
