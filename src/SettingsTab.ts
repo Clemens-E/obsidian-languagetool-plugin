@@ -383,10 +383,11 @@ export class LanguageToolSettingsTab extends PluginSettingTab {
                   new SecretComponent(this.app, el)
                     .setValue(this.plugin.settings.apikeySecretName ?? "")
                     .onChange(async value => {
-                      this.plugin.settings.apikeySecretName = value;
+                      this.plugin.settings.apikeySecretName =
+                        value || undefined;
                       await this.plugin.saveSettings();
                       this.maybeWarnNonPremium(
-                        value.length > 0,
+                        Boolean(value),
                         () => {
                           disableUrlPopup = true;
                         },

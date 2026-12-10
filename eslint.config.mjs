@@ -9,6 +9,7 @@ export default tseslint.config(
       "node_modules/",
       "node_modules.bak/",
       ".obsidian-cache/",
+      ".claude/",
       "test/",
       "*.mjs",
       "wdio.conf.mts"

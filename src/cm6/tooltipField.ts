@@ -86,37 +86,24 @@ function contructTooltip(
           });
         }
         bottom.createDiv({ cls: "lt-info-container" }, infoContainer => {
+          const popup = infoContainer.createDiv({ cls: "lt-info-box hidden" });
+          // \u00A0 is a non-breaking space
+          popup.createDiv({
+            cls: "lt-info",
+            text: `Category:\u00A0${category}`
+          });
+          popup.createDiv({ cls: "lt-info", text: `Rule:\u00A0${ruleId}` });
+
           infoContainer.createEl(
             "button",
             { cls: "lt-info-button clickable-icon" },
             button => {
               setIcon(button, "info");
               button.onclick = () => {
-                const popup = document
-                  .getElementsByClassName("lt-info-box")
-                  .item(0);
-                if (!popup) {
-                  throw Error(
-                    "Programming error: failed to create popup. Please notify the LanguageTool maintainer if this problem persists."
-                  );
-                }
-                if (popup.hasClass("hidden")) {
-                  popup.removeClass("hidden");
-                } else {
-                  popup.addClass("hidden");
-                }
+                popup.toggleClass("hidden", !popup.hasClass("hidden"));
               };
             }
           );
-
-          infoContainer.createDiv({ cls: "lt-info-box hidden" }, popup => {
-            // \u00A0 is a non-breaking space
-            popup.createDiv({
-              cls: "lt-info",
-              text: `Category:\u00A0${category}`
-            });
-            popup.createDiv({ cls: "lt-info", text: `Rule:\u00A0${ruleId}` });
-          });
         });
       });
 
