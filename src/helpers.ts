@@ -161,6 +161,18 @@ export function getVisibleReplacements(match: MatchesEntity): string[] {
     .filter(v => v.trim());
 }
 
+// Punctuation and typography rules (such as missing or misplaced commas,
+// quotes, and dashes) are safe to bulk-apply without risking wrong spelling
+// guesses on proper nouns (#105)
+export function isPunctuationMatch(match: MatchesEntity): boolean {
+  const categoryId = match.rule.category.id;
+  return (
+    categoryId === "PUNCTUATION" ||
+    categoryId === "TYPOGRAPHY" ||
+    /COMMA|KOMMA/i.test(match.rule.id)
+  );
+}
+
 // The plugin appends /v2/check to the configured server URL itself, so the
 // stored value must be the bare origin; strip API path suffixes that users
 // copy from documentation or their browser (#143)

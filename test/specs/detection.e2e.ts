@@ -589,6 +589,72 @@ describe("Detection and suggestions", function() {
     await expect(browser.$(`${ACTIVE} .lt-underline`)).toExist();
   });
 
+  it("applies punctuation suggestions only and undoes in one step (#105)", async function() {
+    await obsidianPage.openFile("BulkApply.md");
+    const original = await getEditorText();
+    await checkText();
+
+    await browser.executeObsidianCommand(
+      `${PLUGIN_ID}:ltapply-punctuation-suggestions`
+    );
+
+    // Punctuation ("Hello ,world.") is fixed, while spelling errors remain underlined
+    const afterPunctuation = await getEditorText();
+    expect(afterPunctuation).toContain("Hello, world.");
+    expect(afterPunctuation).toContain("sentense");
+    await expect(browser.$(`${ACTIVE} .lt-underline.lt-major`)).toExist();
+
+    await browser.executeObsidian(({ app, obsidian }) => {
+      app.workspace.getActiveViewOfType(obsidian.MarkdownView)?.editor.undo();
+    });
+    expect(await getEditorText()).toBe(original);
+  });
+
+  it("applies all suggestions in the document or current selection (#105)", async function() {
+    await obsidianPage.openFile("BulkApply.md");
+    const original = await getEditorText();
+    await checkText();
+
+    // Select only the second paragraph: the first paragraph stays untouched
+    await browser.executeObsidian(({ app, obsidian }) => {
+      const editor = app.workspace.getActiveViewOfType(obsidian.MarkdownView)!
+        .editor;
+      editor.setSelection(
+        { line: 2, ch: 0 },
+        { line: 2, ch: editor.getLine(2).length }
+      );
+    });
+    await browser.executeObsidianCommand(
+      `${PLUGIN_ID}:ltapply-all-suggestions`
+    );
+    const afterSelection = await getEditorText();
+    expect(afterSelection).toContain("Hello ,world. This is a sentense.");
+    expect(afterSelection).toContain("Second paragraph with a sentence mistake.");
+
+    // Clear selection and apply all remaining suggestions across the note
+    await browser.executeObsidian(({ app, obsidian }) => {
+      app.workspace
+        .getActiveViewOfType(obsidian.MarkdownView)
+        ?.editor.setCursor({ line: 0, ch: 0 });
+    });
+    await browser.executeObsidianCommand(
+      `${PLUGIN_ID}:ltapply-all-suggestions`
+    );
+    expect(await getEditorText()).toBe(
+      "Hello, world. This is a sentence.\n\nSecond paragraph with a sentence mistake.\n"
+    );
+    await expect(browser.$(`${ACTIVE} .lt-underline`)).not.toExist();
+
+    // Each bulk apply was a single undo step
+    await browser.executeObsidian(({ app, obsidian }) => {
+      const editor = app.workspace.getActiveViewOfType(obsidian.MarkdownView)!
+        .editor;
+      editor.undo();
+      editor.undo();
+    });
+    expect(await getEditorText()).toBe(original);
+  });
+
   // Keep this test last: the added word suppresses every later "sentense"
   // underline in this Obsidian instance
   it("adds a typo to the personal dictionary", async function() {

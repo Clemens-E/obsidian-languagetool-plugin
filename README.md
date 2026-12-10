@@ -53,7 +53,7 @@ Turn on **Ribbon Icon** in the settings to get a spell-check icon in the ribbon 
 
 ### The status bar button
 
-The `Aa` button in the status bar reflects whether automatic checking is active for the current note (underlined when on, dimmed and struck through when off) and shows a sync icon while a check is running. Clicking it opens a small menu: check the current document, enable or disable automatic checking globally or for the current document only, or clear all suggestions.
+The `Aa` button in the status bar reflects whether automatic checking is active for the current note (underlined when on, dimmed and struck through when off) and shows a sync icon while a check is running. Clicking it opens a small menu: check the current document, enable or disable automatic checking globally or for the current document only, apply punctuation or all suggestions, or clear all suggestions.
 
 ### Commands
 
@@ -66,6 +66,8 @@ The `Aa` button in the status bar reflects whether automatic checking is active 
 | Jump to next Suggestion | Selects the next underline after the cursor and scrolls to it |
 | Jump to previous Suggestion | Selects the previous underline before the cursor |
 | Accept suggestion #1 / #2 / #3 | With the cursor inside an underline, applies the first, second, or third suggested replacement directly, without opening the popover |
+| Apply punctuation suggestions | Applies the top replacement for every punctuation and typography suggestion in the document (or within the current selection) in a single undoable change |
+| Apply all suggestions | Applies the top replacement for every suggestion in the document (or within the current selection) in a single undoable change |
 | Ignore suggestion at cursor | With the cursor inside an underline, ignores that match for the rest of the session, like the popover's ignore button |
 | Add word at cursor to personal dictionary | With the cursor inside a spelling underline, adds the word to your personal dictionary (the same one Obsidian's own spellchecker uses). A notice offers an undo |
 | Show synonyms for word at cursor (German / English) | Looks up the selection, or the word at the cursor, and replaces it with the synonym you pick. See [Synonyms](#synonyms) |

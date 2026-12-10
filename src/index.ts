@@ -29,7 +29,8 @@ import {
   getDocumentAutoCheck,
   getDocumentLanguage,
   hasIgnoreTag,
-  isPathExcluded
+  isPathExcluded,
+  isPunctuationMatch
 } from "./helpers";
 import {
   getDetectionResult,
@@ -94,6 +95,88 @@ function findUnderlineAtCursor(
       }
     });
   return matches.length === 1 ? matches[0] : null;
+}
+
+interface ApplicableSuggestion {
+  from: number;
+  to: number;
+  insert: string;
+}
+
+// Non-overlapping replacements for active underlines, scoped to the current
+// selection when one exists or to the whole document otherwise (#105)
+function collectApplicableSuggestions(
+  editorView: EditorView,
+  filter?: (match: MatchesEntity) => boolean
+): ApplicableSuggestion[] {
+  const { state } = editorView;
+  const selection = state.selection.main;
+  const hasSelection = selection.from !== selection.to;
+  const searchFrom = hasSelection ? selection.from : 0;
+  const searchTo = hasSelection ? selection.to : state.doc.length;
+
+  const candidates: ApplicableSuggestion[] = [];
+  state
+    .field(underlineField)
+    .between(searchFrom, searchTo, (from, to, value) => {
+      if (from >= to) {
+        return;
+      }
+      if (hasSelection && (from < searchFrom || to > searchTo)) {
+        return;
+      }
+      const spec = value.spec as { match?: MatchesEntity };
+      const match = spec.match;
+      if (!match || (filter && !filter(match))) {
+        return;
+      }
+      const replacement = getVisibleReplacements(match)[0];
+      if (replacement === undefined) {
+        return;
+      }
+      candidates.push({ from, to, insert: replacement });
+    });
+
+  candidates.sort((a, b) => a.from - b.from || a.to - b.to);
+  const nonOverlapping: ApplicableSuggestion[] = [];
+  let lastTo = -1;
+  for (const candidate of candidates) {
+    if (candidate.from >= lastTo) {
+      nonOverlapping.push(candidate);
+      lastTo = candidate.to;
+    }
+  }
+  return nonOverlapping;
+}
+
+// Apply all matching suggestions in a single transaction so one undo reverts
+// the entire batch (#105). Clear-range effects are mapped into post-change
+// coordinates because underlineField maps decorations through tr.changes first.
+function applyMatchingSuggestions(
+  editorView: EditorView,
+  filter?: (match: MatchesEntity) => boolean
+): number {
+  const applicable = collectApplicableSuggestions(editorView, filter);
+  if (applicable.length === 0) {
+    return 0;
+  }
+
+  let delta = 0;
+  const effects: StateEffect<unknown>[] = [];
+  for (const change of applicable) {
+    const mappedFrom = change.from + delta;
+    const mappedTo = mappedFrom + change.insert.length;
+    effects.push(
+      clearUnderlinesInRange.of({ from: mappedFrom, to: mappedTo })
+    );
+    delta += change.insert.length - (change.to - change.from);
+  }
+
+  editorView.dispatch({
+    changes: applicable,
+    effects
+  });
+  return applicable.length;
 }
 
 export default class LanguageToolPlugin extends Plugin {
@@ -404,6 +487,46 @@ export default class LanguageToolPlugin extends Plugin {
     this.addCommand(this.getApplySuggestionCommand(1));
     this.addCommand(this.getApplySuggestionCommand(2));
     this.addCommand(this.getApplySuggestionCommand(3));
+    this.addCommand(
+      this.getBulkApplyCommand(
+        "ltapply-punctuation-suggestions",
+        "Apply punctuation suggestions",
+        isPunctuationMatch
+      )
+    );
+    this.addCommand(
+      this.getBulkApplyCommand(
+        "ltapply-all-suggestions",
+        "Apply all suggestions"
+      )
+    );
+  }
+
+  private getBulkApplyCommand(
+    id: string,
+    name: string,
+    filter?: (match: MatchesEntity) => boolean
+  ): Command {
+    return {
+      id,
+      name,
+      editorCheckCallback: (checking, editor) => {
+        const editorView = editorToCodeMirror(editor);
+        const applicable = collectApplicableSuggestions(editorView, filter);
+        if (checking) {
+          return applicable.length > 0;
+        }
+        const applied = applyMatchingSuggestions(editorView, filter);
+        if (applied > 0) {
+          new Notice(
+            applied === 1
+              ? "Applied 1 suggestion"
+              : `Applied ${applied} suggestions`,
+            3000
+          );
+        }
+      }
+    };
   }
 
   private getApplySuggestionCommand(n: number): Command {
@@ -646,6 +769,59 @@ export default class LanguageToolPlugin extends Plugin {
         item.onClick(async () => {
           if (!file) return;
           await this.toggleDocumentAutoCheck(file);
+        });
+      })
+      .addItem(item => {
+        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        const editorView =
+          view && view.getMode() === "source"
+            ? editorToCodeMirror(view.editor)
+            : null;
+        const count = editorView
+          ? collectApplicableSuggestions(editorView, isPunctuationMatch).length
+          : 0;
+        item.setTitle("Apply punctuation suggestions");
+        item.setIcon("check");
+        item.setDisabled(count === 0);
+        item.onClick(() => {
+          if (!editorView) return;
+          const applied = applyMatchingSuggestions(
+            editorView,
+            isPunctuationMatch
+          );
+          if (applied > 0) {
+            new Notice(
+              applied === 1
+                ? "Applied 1 suggestion"
+                : `Applied ${applied} suggestions`,
+              3000
+            );
+          }
+        });
+      })
+      .addItem(item => {
+        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        const editorView =
+          view && view.getMode() === "source"
+            ? editorToCodeMirror(view.editor)
+            : null;
+        const count = editorView
+          ? collectApplicableSuggestions(editorView).length
+          : 0;
+        item.setTitle("Apply all suggestions");
+        item.setIcon("check-check");
+        item.setDisabled(count === 0);
+        item.onClick(() => {
+          if (!editorView) return;
+          const applied = applyMatchingSuggestions(editorView);
+          if (applied > 0) {
+            new Notice(
+              applied === 1
+                ? "Applied 1 suggestion"
+                : `Applied ${applied} suggestions`,
+              3000
+            );
+          }
         });
       })
       .addItem(item => {

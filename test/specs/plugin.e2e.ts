@@ -43,6 +43,8 @@ describe("LanguageTool plugin", function() {
       "ltjump-to-next-suggestion",
       "ltjump-to-previous-suggestion",
       "ltaccept-suggestion-1",
+      "ltapply-punctuation-suggestions",
+      "ltapply-all-suggestions",
       "ltadd-to-dictionary",
       "ltignore-suggestion",
       "ltautocheck-document",
