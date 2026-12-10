@@ -38,6 +38,7 @@ import {
   wordsTransport
 } from "./api";
 import { buildUnderlineExtension } from "./cm6/underlineExtension";
+import { getFocusedCellEditor } from "./cm6/tableExtension";
 import {
   UnderlineEffect,
   addUnderline,
@@ -179,6 +180,13 @@ function applyMatchingSuggestions(
   return applicable.length;
 }
 
+// Resolve the editor that cursor-scoped commands act on: when a Live Preview
+// table cell editor has focus, its own state holds the cursor and cell-local
+// underline ranges (#136)
+function getActiveCommandEditor(outerView: EditorView): EditorView {
+  return getFocusedCellEditor(outerView) ?? outerView;
+}
+
 export default class LanguageToolPlugin extends Plugin {
   public settings: LanguageToolPluginSettings;
   private statusBarText: HTMLElement;
@@ -312,8 +320,14 @@ export default class LanguageToolPlugin extends Plugin {
       id: "ltcheck-text",
       name: "Check Text",
       editorCallback: (editor, view) => {
+        const outerView = editorToCodeMirror(editor);
+        const cellView = getFocusedCellEditor(outerView);
+        const cellHasSelection =
+          cellView !== null &&
+          cellView.state.selection.main.from !==
+            cellView.state.selection.main.to;
         this.runDetection(
-          editorToCodeMirror(editor),
+          cellHasSelection ? cellView : outerView,
           view as MarkdownView
         ).catch(e => {
           console.error(e);
@@ -412,10 +426,10 @@ export default class LanguageToolPlugin extends Plugin {
       id: "ltadd-to-dictionary",
       name: "Add word at cursor to personal dictionary",
       editorCheckCallback: (checking, editor) => {
-        const editorView = editorToCodeMirror(editor);
+        const editorView = getActiveCommandEditor(editorToCodeMirror(editor));
         const underline = findUnderlineAtCursor(
           editorView,
-          editor.posToOffset(editor.getCursor())
+          editorView.state.selection.main.head
         );
         // Only spelling matches offer the dictionary, same as the popover
         const isTypo = underline?.match.rule.category.id === "TYPOS";
@@ -443,10 +457,10 @@ export default class LanguageToolPlugin extends Plugin {
       id: "ltignore-suggestion",
       name: "Ignore suggestion at cursor",
       editorCheckCallback: (checking, editor) => {
-        const editorView = editorToCodeMirror(editor);
+        const editorView = getActiveCommandEditor(editorToCodeMirror(editor));
         const underline = findUnderlineAtCursor(
           editorView,
-          editor.posToOffset(editor.getCursor())
+          editorView.state.selection.main.head
         );
 
         if (checking) {
@@ -511,10 +525,19 @@ export default class LanguageToolPlugin extends Plugin {
       id,
       name,
       editorCheckCallback: (checking, editor) => {
-        const editorView = editorToCodeMirror(editor);
+        const outerView = editorToCodeMirror(editor);
+        const cellView = getFocusedCellEditor(outerView);
+        const cellHasSelection =
+          cellView !== null &&
+          cellView.state.selection.main.from !==
+            cellView.state.selection.main.to;
+        const editorView = cellHasSelection ? cellView : outerView;
         const applicable = collectApplicableSuggestions(editorView, filter);
         if (checking) {
           return applicable.length > 0;
+        }
+        if (!cellHasSelection && cellView) {
+          cellView.contentDOM.blur();
         }
         const applied = applyMatchingSuggestions(editorView, filter);
         if (applied > 0) {
@@ -534,8 +557,8 @@ export default class LanguageToolPlugin extends Plugin {
       id: `ltaccept-suggestion-${n}`,
       name: `Accept suggestion #${n} when the cursor is within a Language-Tool-Hint`,
       editorCheckCallback(checking, editor) {
-        const editorView = editorToCodeMirror(editor);
-        const cursorOffset = editor.posToOffset(editor.getCursor());
+        const editorView = getActiveCommandEditor(editorToCodeMirror(editor));
+        const cursorOffset = editorView.state.selection.main.head;
 
         const relevantMatches: {
           from: number;
@@ -785,6 +808,7 @@ export default class LanguageToolPlugin extends Plugin {
         item.setDisabled(count === 0);
         item.onClick(() => {
           if (!editorView) return;
+          getFocusedCellEditor(editorView)?.contentDOM.blur();
           const applied = applyMatchingSuggestions(
             editorView,
             isPunctuationMatch
@@ -813,6 +837,7 @@ export default class LanguageToolPlugin extends Plugin {
         item.setDisabled(count === 0);
         item.onClick(() => {
           if (!editorView) return;
+          getFocusedCellEditor(editorView)?.contentDOM.blur();
           const applied = applyMatchingSuggestions(editorView);
           if (applied > 0) {
             new Notice(
@@ -872,7 +897,7 @@ export default class LanguageToolPlugin extends Plugin {
     const selection = state.selection.main;
     const currentDoc = state.doc;
 
-    let text = view.data;
+    let text = state.doc.toString();
     let offset = 0;
     let isRange = false;
     let rangeFrom = 0;

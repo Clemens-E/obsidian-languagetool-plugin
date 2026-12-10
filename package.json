@@ -62,8 +62,12 @@
     "webdriverio": "^9.31.2"
   },
   "dependencies": {
-    "annotatedtext-remark": "^1.0.11",
-    "quick-lru": "^6.0.0"
+    "annotatedtext": "^1.0.5",
+    "quick-lru": "^6.0.0",
+    "remark-frontmatter": "^5.0.0",
+    "remark-gfm": "^3.0.1",
+    "remark-parse": "^10.0.1",
+    "unified": "^10.1.2"
   },
   "stylelint": {
     "extends": "stylelint-config-standard"

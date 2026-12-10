@@ -1,28 +1,20 @@
-import { tooltips } from "@codemirror/view";
+import { Compartment } from "@codemirror/state";
 import LanguageToolPlugin from "src";
 import { buildAutoCheckHandler } from "./buildAutoCheckHandler";
+import { buildTableExtension, makeTooltipsExtension } from "./tableExtension";
 import { buildTooltipExtension } from "./tooltipField";
 import { ignoredUnderlineField, underlineField } from "./underlineStateField";
 
 export function buildUnderlineExtension(plugin: LanguageToolPlugin) {
-  return [
-    tooltips({
-      position: "absolute",
-      tooltipSpace: view => {
-        const rect = view.dom.getBoundingClientRect();
+  const tooltipCompartment = new Compartment();
 
-        return {
-          top: rect.top,
-          left: rect.left,
-          bottom: rect.bottom,
-          right: rect.right
-        };
-      }
-    }),
+  return [
+    tooltipCompartment.of(makeTooltipsExtension()),
     // ignoredUnderlineField must come before underlineField
     ignoredUnderlineField,
     underlineField,
     buildTooltipExtension(plugin),
-    buildAutoCheckHandler(plugin)
+    buildAutoCheckHandler(plugin),
+    buildTableExtension(tooltipCompartment)
   ];
 }

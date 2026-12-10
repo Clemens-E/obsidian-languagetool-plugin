@@ -1,5 +1,9 @@
-import * as Remark from "annotatedtext-remark";
+import * as annotatedtext from "annotatedtext";
 import { Notice, requestUrl, RequestUrlResponse } from "obsidian";
+import remarkFrontmatter from "remark-frontmatter";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
 import { LanguageToolApi } from "./LanguageToolTypings";
 import { LanguageToolPluginSettings } from "./SettingsTab";
 import { getRuleCategories } from "./helpers";
@@ -142,9 +146,14 @@ function isValidInlineCode(text: string): boolean {
 }
 
 // Markup other than inline code keeps only its line breaks, so sentences
-// end where lines do, plus a bullet when it ends with a list marker
+// end where lines do, plus a bullet when it ends with a list marker. GFM
+// table pipe delimiters isolate each cell as its own paragraph so cells do
+// not run together or trigger false sentence-start capitalization (#136).
 function interpretLineStructure(markup: string): string {
   const lineBreakCount = (markup.match(/\n/g) ?? []).length ?? 0;
+  if (markup.includes("|")) {
+    return "\n".repeat(Math.max(2, lineBreakCount));
+  }
   const linebreaks = "\n".repeat(lineBreakCount);
 
   // Support lists (annotation ends with marker)
@@ -153,6 +162,57 @@ function interpretLineStructure(markup: string): string {
   }
 
   return linebreaks;
+}
+
+// Split a single-line inline code span out of surrounding markdown or table
+// markup so the code stays part of its sentence while pipes and line breaks
+// around it keep their structural meaning (#136).
+function interpretMarkup(text = ""): string {
+  if (isValidInlineCode(text) && text.endsWith("`")) {
+    return text;
+  }
+
+  const codeStart = text.indexOf("`");
+  if (codeStart >= 0) {
+    const rest = text.slice(codeStart);
+    const openingMatch = rest.match(/^`+/);
+    if (openingMatch) {
+      const ticks = openingMatch[0];
+      const lineEnd = rest.indexOf("\n");
+      const sameLine = lineEnd >= 0 ? rest.slice(0, lineEnd) : rest;
+      const closeIdx = sameLine.lastIndexOf(ticks);
+      if (closeIdx >= ticks.length) {
+        const candidate = sameLine.slice(0, closeIdx + ticks.length);
+        if (isValidInlineCode(candidate)) {
+          const before = text.slice(0, codeStart);
+          const after = text.slice(codeStart + candidate.length);
+          return (
+            (before ? interpretLineStructure(before) : "") +
+            candidate +
+            (after ? interpretLineStructure(after) : "")
+          );
+        }
+      }
+    }
+  }
+
+  return interpretLineStructure(text);
+}
+
+const markdownParser = unified()
+  .use(remarkParse)
+  .use(remarkGfm)
+  .use(remarkFrontmatter, ["yaml", "toml"]);
+
+function buildAnnotatedMarkdown(text: string): { annotation: AnnotationItem[] } {
+  const ast = (markdownParser.parse(text) as unknown) as annotatedtext.INode;
+  const parsed = annotatedtext.compose(text, ast, {
+    ...annotatedtext.defaults,
+    interpretmarkup: interpretMarkup
+  });
+  return {
+    annotation: annotateWikilinks(parsed.annotation)
+  };
 }
 
 /**
@@ -170,30 +230,7 @@ export async function getDetectionResult(
   credentials: LanguageToolApiCredentials,
   overrides: DetectionOverrides = {}
 ): Promise<LanguageToolApi> {
-  const parsedText = Remark.build(text, {
-    ...Remark.defaults,
-    interpretmarkup(text = ""): string {
-      if (isValidInlineCode(text)) {
-        return text;
-      }
-
-      // Inline code that opens a paragraph or list item arrives merged with
-      // the line breaks and list marker before it. The code stays part of
-      // the sentence, so it is split off and kept as itself. Fenced code
-      // spans several lines and is never kept.
-      const codeStart = text.indexOf("`");
-      const code = text.slice(codeStart);
-      if (codeStart > 0 && !code.includes("\n") && isValidInlineCode(code)) {
-        return interpretLineStructure(text.slice(0, codeStart)) + code;
-      }
-
-      return interpretLineStructure(text);
-    }
-  });
-
-  const annotatedText = {
-    annotation: annotateWikilinks(parsedText.annotation)
-  };
+  const annotatedText = buildAnnotatedMarkdown(text);
 
   const settings = getSettings();
   const { enabledCategories, disabledCategories } = getRuleCategories(settings);

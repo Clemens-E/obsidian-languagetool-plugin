@@ -7,8 +7,9 @@ import {
 } from "@codemirror/state";
 import { getIssueTypeClassName, getVisibleReplacements } from "../helpers";
 import { MatchesEntity } from "../LanguageToolTypings";
-import { setIcon } from "obsidian";
+import { editorLivePreviewField, setIcon } from "obsidian";
 import LanguageToolPlugin from "src";
+import { isOffsetInMarkdownTable } from "./tableExtension";
 import {
   UnderlineEffect,
   clearUnderlinesInRange,
@@ -179,6 +180,17 @@ function getTooltip(
 
   if (primaryUnderline !== null) {
     const { from, to } = primaryUnderline;
+
+    // In Live Preview, Obsidian replaces markdown tables with an interactive
+    // widget whose focused cell runs its own embedded CodeMirror editor. Let
+    // the cell editor render the popover so clicking a table underline never
+    // produces two popovers (#136).
+    if (
+      state.field(editorLivePreviewField, false) &&
+      isOffsetInMarkdownTable(state.doc, from)
+    ) {
+      return [];
+    }
 
     if (dismissed && dismissed.from === from && dismissed.to === to) {
       return [];
