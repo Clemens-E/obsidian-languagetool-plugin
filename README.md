@@ -53,7 +53,7 @@ Turn on **Ribbon Icon** in the settings to get a spell-check icon in the ribbon 
 
 ### The status bar button
 
-The `Aa` button in the status bar shows a sync icon while a check is running. Clicking it opens a small menu: check the current document, enable or disable automatic checking globally or for the current document only, or clear all suggestions.
+The `Aa` button in the status bar reflects whether automatic checking is active for the current note (underlined when on, dimmed and struck through when off) and shows a sync icon while a check is running. Clicking it opens a small menu: check the current document, enable or disable automatic checking globally or for the current document only, or clear all suggestions.
 
 ### Commands
 

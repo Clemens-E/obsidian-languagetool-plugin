@@ -90,6 +90,22 @@ export function getDocumentLanguage(
   return undefined;
 }
 
+// A note with the lt-ignore frontmatter tag is skipped by all checks. Tags can
+// be a YAML list or a comma-separated string, and either form matches whole
+// tags only.
+export function hasIgnoreTag(app: App, file: TFile | null): boolean {
+  if (!file) {
+    return false;
+  }
+  const tags: unknown = app.metadataCache.getFileCache(file)?.frontmatter?.tags;
+  const tagList: string[] = Array.isArray(tags)
+    ? tags.map(String)
+    : typeof tags === "string"
+    ? tags.split(",").map(t => t.trim())
+    : [];
+  return tagList.includes("lt-ignore");
+}
+
 // The Excluded paths setting holds one regular expression per line, matched
 // against a note's vault path (#104). Lines that are not a valid expression
 // are skipped so a typo never breaks checking; the settings tab reports them.

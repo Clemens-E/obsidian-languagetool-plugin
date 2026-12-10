@@ -1,16 +1,13 @@
 import { EditorView, ViewPlugin, ViewUpdate } from "@codemirror/view";
 import { editorInfoField, MarkdownView } from "obsidian";
 import LanguageToolPlugin from "src";
-import { getDocumentAutoCheck } from "../helpers";
 
 function shouldAutoCheck(
   plugin: LanguageToolPlugin,
   view: EditorView
 ): boolean {
   const { file } = view.state.field(editorInfoField);
-  return (
-    getDocumentAutoCheck(plugin.app, file) ?? plugin.settings.shouldAutoCheck
-  );
+  return plugin.isAutoCheckEnabled(file);
 }
 
 export function buildAutoCheckHandler(plugin: LanguageToolPlugin) {

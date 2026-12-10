@@ -7,6 +7,7 @@ import {
   requestUrl,
   requireApiVersion,
   setIcon,
+  setTooltip,
   TFile
 } from "obsidian";
 import { Decoration, EditorView } from "@codemirror/view";
@@ -27,6 +28,7 @@ import {
   editorToCodeMirror,
   getDocumentAutoCheck,
   getDocumentLanguage,
+  hasIgnoreTag,
   isPathExcluded
 } from "./helpers";
 import {
@@ -187,6 +189,26 @@ export default class LanguageToolPlugin extends Plugin {
         this.statusBarText,
         "click",
         this.handleStatusBarClick
+      );
+      this.registerEvent(
+        this.app.workspace.on("active-leaf-change", () => {
+          this.refreshStatusBar();
+        })
+      );
+      this.registerEvent(
+        this.app.workspace.on("file-open", () => {
+          this.refreshStatusBar();
+        })
+      );
+      this.registerEvent(
+        this.app.metadataCache.on("changed", () => {
+          this.refreshStatusBar();
+        })
+      );
+      this.registerEvent(
+        this.app.vault.on("rename", () => {
+          this.refreshStatusBar();
+        })
       );
     });
 
@@ -508,22 +530,70 @@ export default class LanguageToolPlugin extends Plugin {
     );
   }
 
+  /**
+   * Whether automatic checking is effectively active for `file`, taking
+   * per-note frontmatter, lt-ignore, and excluded paths into account (#148).
+   */
+  public isAutoCheckEnabled(file: TFile | null): boolean {
+    if (
+      file &&
+      (hasIgnoreTag(this.app, file) ||
+        isPathExcluded(file.path, this.settings.excludedPaths))
+    ) {
+      return false;
+    }
+    return (
+      getDocumentAutoCheck(this.app, file) ?? this.settings.shouldAutoCheck
+    );
+  }
+
+  public refreshStatusBar(): void {
+    if (!this.statusBarText || this.isloading) {
+      return;
+    }
+    this.setStatusBarReady();
+  }
+
   public setStatusBarReady() {
     this.isloading = false;
+    if (!this.statusBarText) return;
+
+    const activeFile =
+      this.app.workspace.getActiveViewOfType(MarkdownView)?.file ?? null;
+    const autoCheckEnabled = this.isAutoCheckEnabled(activeFile);
+
     this.statusBarText.empty();
-    this.statusBarText.createSpan({ cls: "lt-status-bar-btn" }, span => {
-      span.createSpan({
-        cls: "lt-status-bar-check-icon",
-        text: "Aa"
-      });
-    });
+    setTooltip(
+      this.statusBarText,
+      autoCheckEnabled
+        ? "LanguageTool: automatic checking on"
+        : "LanguageTool: automatic checking off",
+      { placement: "top" }
+    );
+    this.statusBarText.createSpan(
+      {
+        cls: [
+          "lt-status-bar-btn",
+          autoCheckEnabled ? "lt-autocheck-on" : "lt-autocheck-off"
+        ]
+      },
+      span => {
+        span.createSpan({
+          cls: "lt-status-bar-check-icon",
+          text: "Aa"
+        });
+      }
+    );
   }
 
   public setStatusBarWorking() {
-    if (this.isloading) return;
+    if (this.isloading || !this.statusBarText) return;
 
     this.isloading = true;
     this.statusBarText.empty();
+    setTooltip(this.statusBarText, "LanguageTool: checking…", {
+      placement: "top"
+    });
     this.statusBarText.createSpan(
       { cls: ["lt-status-bar-btn", "lt-loading"] },
       span => {
@@ -605,18 +675,7 @@ export default class LanguageToolPlugin extends Plugin {
     // triggered by the user and deserves feedback
     const manuallyTriggered = from === undefined && to === undefined;
 
-    // ignore lt-ignore tags; frontmatter tags can be a list or a
-    // comma-separated string, and either form must match whole tags only
-    const frontmatter = view.file
-      ? this.app.metadataCache.getFileCache(view.file)?.frontmatter
-      : undefined;
-    const tags: unknown = frontmatter?.tags;
-    const tagList: string[] = Array.isArray(tags)
-      ? tags.map(String)
-      : typeof tags === "string"
-      ? tags.split(",").map(t => t.trim())
-      : [];
-    if (tagList.includes("lt-ignore")) {
+    if (hasIgnoreTag(this.app, view.file)) {
       return;
     }
 
@@ -751,6 +810,7 @@ export default class LanguageToolPlugin extends Plugin {
     // any settings change invalidates them
     this.hashLru.clear();
     await this.saveData(this.settings);
+    this.refreshStatusBar();
   }
 
   /**

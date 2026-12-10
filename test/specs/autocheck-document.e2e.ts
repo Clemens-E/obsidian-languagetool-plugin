@@ -111,4 +111,38 @@ describe("Per-document automatic checking (#64)", function() {
       { timeout: 5000, timeoutMsg: "the toggle did not remove lt-autocheck" }
     );
   });
+
+  it("shows the active note's automatic checking state in the status bar (#148)", async function() {
+    const statusOn = browser.$(".status-bar .lt-status-bar-btn.lt-autocheck-on");
+    const statusOff = browser.$(
+      ".status-bar .lt-status-bar-btn.lt-autocheck-off"
+    );
+
+    await setGlobalAutoCheck(false);
+    await browser.executeObsidian(({ app }) => {
+      (app as any).plugins.plugins[
+        "obsidian-languagetool-plugin"
+      ].refreshStatusBar();
+    });
+    await obsidianPage.openFile("AutoCheckDefault.md");
+    await expect(statusOff).toExist();
+    await expect(statusOn).not.toExist();
+
+    // Toggling global automatic checking updates the status bar immediately
+    await browser.executeObsidianCommand(`${PLUGIN_ID}:ltautocheck-text`);
+    await expect(statusOn).toExist();
+    await expect(statusOff).not.toExist();
+
+    // Switching to a note with lt-autocheck: false or lt-ignore flips to off
+    await obsidianPage.openFile("AutoCheckOff.md");
+    await expect(statusOff).toExist();
+
+    await obsidianPage.openFile("Ignored.md");
+    await expect(statusOff).toExist();
+
+    // Switching to a note with lt-autocheck: true while global is off shows on
+    await browser.executeObsidianCommand(`${PLUGIN_ID}:ltautocheck-text`);
+    await obsidianPage.openFile("AutoCheckOn.md");
+    await expect(statusOn).toExist();
+  });
 });
