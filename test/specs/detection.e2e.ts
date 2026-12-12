@@ -107,10 +107,11 @@ describe("Detection and suggestions", function() {
   });
 
   beforeEach(async function() {
-    // Close all editors so no underline state or buffer survives, then
-    // restore the vault files
+    // Close all editors and reset the personal dictionary so no underline
+    // state, buffer, or added word survives across tests or retries
     await browser.executeObsidian(({ app }) => {
       app.workspace.detachLeavesOfType("markdown");
+      (app as any).vault.setConfig("spellcheckDictionary", []);
     });
     await obsidianPage.resetVault();
   });
@@ -482,14 +483,13 @@ describe("Detection and suggestions", function() {
         y: Math.round(r.y + r.height / 2)
       };
     });
-    // Record the popover's position every frame while the pointer presses
-    // and releases the button. A mousedown that blurs the editor makes live
-    // preview re-render the callout as a widget, which shoves the popover
-    // aside so the release misses the button.
+    // Record the popover's position periodically while the pointer presses
+    // and releases the button. Uses setInterval rather than
+    // requestAnimationFrame so an occluded headless window on CI cannot
+    // throttle sampling to zero frames.
     await browser.execute(() => {
       const w = window as any;
       w.__lt65samples = [];
-      w.__lt65stop = false;
       const sample = () => {
         const inner = document.querySelector(
           "[class*='lt-predictions-container']"
@@ -505,9 +505,9 @@ describe("Detection and suggestions", function() {
             )
           });
         }
-        if (!w.__lt65stop) requestAnimationFrame(sample);
       };
-      requestAnimationFrame(sample);
+      sample();
+      w.__lt65timer = window.setInterval(sample, 25);
     });
 
     await browser
@@ -520,7 +520,7 @@ describe("Detection and suggestions", function() {
 
     const samples = await browser.execute(() => {
       const w = window as any;
-      w.__lt65stop = true;
+      window.clearInterval(w.__lt65timer);
       return w.__lt65samples as { x: number; y: number; widget: boolean }[];
     });
 
@@ -551,7 +551,7 @@ describe("Detection and suggestions", function() {
     await expect(browser.$(`${ACTIVE} .lt-underline`)).not.toExist();
 
     const undoButton = browser.$(".notice").$("button=Undo");
-    await expect(undoButton).toExist();
+    await undoButton.waitForDisplayed({ timeout: 5000 });
     await undoButton.click();
 
     // The word is out of the dictionary again and the underline is restored
@@ -584,7 +584,7 @@ describe("Detection and suggestions", function() {
     // The command shares the popover button's undo, which also keeps the
     // dictionary clean for the tests that follow
     const undoButton = browser.$(".notice").$("button=Undo");
-    await expect(undoButton).toExist();
+    await undoButton.waitForDisplayed({ timeout: 5000 });
     await undoButton.click();
     await expect(browser.$(`${ACTIVE} .lt-underline`)).toExist();
   });
