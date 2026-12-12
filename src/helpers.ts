@@ -233,9 +233,24 @@ export function buildNfcOffsetMap(original: string): number[] | null {
   return map;
 }
 
-// Assign a CSS class based on a rule's category ID
-export function getIssueTypeClassName(categoryId: string) {
-  switch (categoryId) {
+// LanguageTool's standard engine puts spelling errors in category "TYPOS"
+// (issueType "misspelling"), whereas Premium's neural engine reports English
+// spelling mistakes under rules like "QB_EN_ORTHOGRAPHY_ERROR_IDS_1" with
+// category "GRAMMAR"
+export function isSpellingMatch(match: MatchesEntity): boolean {
+  return (
+    match.rule.category.id === "TYPOS" ||
+    match.rule.issueType === "misspelling" ||
+    /ORTHOGRAPHY|SPELLER|SPELL/i.test(match.rule.id)
+  );
+}
+
+// Assign a CSS class based on a match's rule and category
+export function getIssueTypeClassName(match: MatchesEntity) {
+  if (isSpellingMatch(match)) {
+    return "lt-major";
+  }
+  switch (match.rule.category.id) {
     case "COLLOQUIALISMS":
     case "REDUNDANCY":
     case "STYLE":

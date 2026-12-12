@@ -5,7 +5,11 @@ import {
   EditorState,
   Prec
 } from "@codemirror/state";
-import { getIssueTypeClassName, getVisibleReplacements } from "../helpers";
+import {
+  getIssueTypeClassName,
+  getVisibleReplacements,
+  isSpellingMatch
+} from "../helpers";
 import { MatchesEntity } from "../LanguageToolTypings";
 import { editorLivePreviewField, setIcon } from "obsidian";
 import LanguageToolPlugin from "src";
@@ -35,7 +39,7 @@ function contructTooltip(
     : "lt-predictions-container";
 
   return createDiv(
-    { cls: [mainClass, getIssueTypeClassName(category)] },
+    { cls: [mainClass, getIssueTypeClassName(match)] },
     root => {
       // Keep the editor focused while the popover is clicked: a mousedown
       // that blurs the editor makes live preview re-render the surrounding
@@ -110,7 +114,7 @@ function contructTooltip(
 
       root.createDiv({ cls: "lt-ignorecontainer" }, container => {
         container.createEl("button", { cls: "lt-ignore-btn" }, button => {
-          if (category === "TYPOS") {
+          if (isSpellingMatch(match)) {
             setIcon(button.createSpan(), "plus-with-circle");
             button.createSpan({ text: "Add to personal dictionary" });
             button.onclick = () => {

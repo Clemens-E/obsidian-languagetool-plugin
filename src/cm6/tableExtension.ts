@@ -368,9 +368,7 @@ function decorateUnfocusedCell(
     range.setStart(seg.node, bestIndex - seg.start);
     range.setEnd(seg.node, matchEnd - seg.start);
     const span = doc.createElement("span");
-    span.className = `lt-underline ${getIssueTypeClassName(
-      item.match.rule.category.id
-    )}`;
+    span.className = `lt-underline ${getIssueTypeClassName(item.match)}`;
     span.setAttribute("data-lt-table-underline", "true");
     range.surroundContents(span);
   }

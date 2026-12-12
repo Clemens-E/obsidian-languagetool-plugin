@@ -5,7 +5,8 @@ import { syntaxTree, tokenClassNodeProp } from "@codemirror/language";
 import {
   getIssueTypeClassName,
   getSpellcheckDictionary,
-  ignoreListRegEx
+  ignoreListRegEx,
+  isSpellingMatch
 } from "../helpers";
 import { MatchesEntity } from "../LanguageToolTypings";
 
@@ -150,7 +151,7 @@ export const underlineField = StateField.define<DecorationSet>({
     // Ignore certain rules in special cases
     const isRuleAllowed = (match: MatchesEntity, from: number, to: number) => {
       // Don't show spelling errors for entries in the user dictionary
-      if (match.rule.category.id === "TYPOS") {
+      if (isSpellingMatch(match)) {
         // This state field is a module-level singleton without access to the
         // plugin instance, so the app comes from Obsidian's global
         const { app } = (window as unknown) as { app: App };
@@ -205,9 +206,7 @@ export const underlineField = StateField.define<DecorationSet>({
           underlines = underlines.update({
             add: [
               Decoration.mark({
-                class: `lt-underline ${getIssueTypeClassName(
-                  match.rule.category.id
-                )}`,
+                class: `lt-underline ${getIssueTypeClassName(match)}`,
                 match
               }).range(from, to)
             ]

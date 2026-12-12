@@ -30,7 +30,8 @@ import {
   getDocumentLanguage,
   hasIgnoreTag,
   isPathExcluded,
-  isPunctuationMatch
+  isPunctuationMatch,
+  isSpellingMatch
 } from "./helpers";
 import {
   getDetectionResult,
@@ -432,7 +433,7 @@ export default class LanguageToolPlugin extends Plugin {
           editorView.state.selection.main.head
         );
         // Only spelling matches offer the dictionary, same as the popover
-        const isTypo = underline?.match.rule.category.id === "TYPOS";
+        const isTypo = underline ? isSpellingMatch(underline.match) : false;
 
         if (checking) {
           return isTypo;
