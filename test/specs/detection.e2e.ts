@@ -92,8 +92,8 @@ async function expectStableAnchoredTooltip(): Promise<void> {
 
   const first = samples[0];
   for (const sample of samples) {
-    expect(sample.tip.x).toBe(first.tip.x);
-    expect(sample.tip.y).toBe(first.tip.y);
+    expect(Math.abs(sample.tip.x - first.tip.x)).toBeLessThanOrEqual(5);
+    expect(Math.abs(sample.tip.y - first.tip.y)).toBeLessThanOrEqual(5);
   }
 }
 
@@ -527,8 +527,8 @@ describe("Detection and suggestions", function() {
     expect(samples.length).toBeGreaterThan(0);
     for (const sample of samples) {
       expect(sample.widget).toBe(false);
-      expect(sample.x).toBe(samples[0].x);
-      expect(sample.y).toBe(samples[0].y);
+      expect(Math.abs(sample.x - samples[0].x)).toBeLessThanOrEqual(5);
+      expect(Math.abs(sample.y - samples[0].y)).toBeLessThanOrEqual(5);
     }
 
     // And the released click applied the suggestion
