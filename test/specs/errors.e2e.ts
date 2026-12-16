@@ -63,8 +63,15 @@ describe("Error handling", function() {
     }
 
     // The failure must be inspectable afterwards: the copy button copies
-    // logs instead of reporting that there are none
+    // logs instead of reporting that there are none. Dismiss notices after
+    // opening settings so the language-fetch failure notice does not sit over
+    // the top-right copy button.
     await openPluginSettings();
+    await browser.execute(() => {
+      document
+        .querySelectorAll<HTMLElement>(".notice")
+        .forEach(notice => notice.click());
+    });
     await browser.$("button=Copy failed Request Logs").click();
     await expect(browser.$(".notice*=Logs copied to clipboard")).toExist();
   });

@@ -299,7 +299,9 @@ export class LanguageToolSettingsTab extends PluginSettingTab {
                     new Notice("No failed requests have been logged yet");
                     return;
                   }
-                  await window.navigator.clipboard.writeText(logs.join("\n"));
+                  await activeWindow.navigator.clipboard.writeText(
+                    logs.join("\n")
+                  );
                   new Notice("Logs copied to clipboard");
                 });
             });
